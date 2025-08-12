@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>إدارة الإتصالات الهاتفية </title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root{ --bg:#f5f7fb; --card:#fff; --muted:#6b7280; --accent:#4f46e5; --accent-2:#06b6d4; --accent-sky:#60a5fa; --danger:#ef4444; --success:#10b981; --shadow:0 6px 18px rgba(2,6,23,0.08); }
+  body.theme-light { --bg:#f5f7fb; --card:#fff; --text:#0f172a; --muted:#6b7280; }
+  body.theme-dark  { --bg:#0b1220; --card:#071022; --text:#e6eef8; --muted:#9aa4b2; }
+  body.theme-purple{ --bg:linear-gradient(180deg,#0f172a,#2a1f5c); --card:#1e1630; --text:#f4f0ff; --muted:#bdb0e6; }
+  body.theme-sky   { --bg:#eef6ff; --card:#ffffff; --text:#082032; --muted:#5b6b7a; --accent:#60a5fa; --accent-2:#06b6d4; }
+
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:"Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, Arial; background:var(--bg); color:var(--text);}
+  .app{max-width:1200px;margin:18px auto;border-radius:12px;box-shadow:var(--shadow);overflow:hidden;background:var(--card)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#fff}
+  header h1{font-size:1.15rem;margin:0}
+  .nav{display:flex;gap:6px;padding:10px 14px;background:rgba(0,0,0,0.03);overflow:auto}
+  .nav button{background:transparent;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;color:var(--accent);font-weight:700}
+  .nav button.active{background:var(--accent);color:white;box-shadow:0 3px 10px rgba(0,0,0,0.12)}
+  main{padding:18px;display:grid;grid-template-columns:1fr;gap:18px}
+  .panel{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 2px 8px rgba(2,6,23,0.04)}
+  h2{margin:0 0 12px 0;font-size:1.05rem}
+  form .row{display:flex;gap:10px;flex-wrap:wrap}
+  label{display:block;font-weight:600;margin-bottom:6px;color:var(--muted)}
+  input[type=text], input[type=tel], input[type=date], input[type=datetime-local], select, textarea, input[type=number]{
+    padding:10px;border-radius:8px;border:1px solid #e6e9ef;background:transparent;width:100%;font-size:0.95rem;color:var(--text)
+  }
+  textarea{min-height:72px;resize:vertical}
+  .btn{padding:8px 12px;border-radius:8px;border:none;cursor:pointer;font-weight:700}
+  .btn.primary{background:var(--accent);color:white}
+  .btn.success{background:var(--success);color:white}
+  .btn.warn{background:var(--accent-2);color:white}
+  .btn.danger{background:var(--danger);color:white}
+  table{width:100%;border-collapse:collapse;font-size:0.95rem}
+  thead th{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;padding:10px;border:none}
+  td, th{padding:10px;border-bottom:1px solid rgba(0,0,0,0.06);text-align:center}
+  tbody tr:nth-child(even){background:rgba(0,0,0,0.02)}
+  .charts{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+  .chart-card{flex:1 1 320px;max-width:420px;padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.6),rgba(255,255,255,0.2));height:340px;display:flex;flex-direction:column;align-items:stretch}
+  canvas{width:100%!important;height:100%!important}
+  footer{display:flex;gap:12px;align-items:center;justify-content:flex-start;padding:12px 18px;background:var(--card);border-top:1px solid rgba(0,0,0,0.04)}
+  footer select{padding:8px;border-radius:8px;border:1px solid #e6e9ef;background:transparent}
+  .small{font-size:0.85rem;color:var(--muted)}
+  /* modal */
+  dialog{border:none;border-radius:10px;padding:12px;max-width:820px}
+  dialog::backdrop{background:rgba(0,0,0,0.3)}
+  .flex{display:flex;gap:8px;align-items:center}
+  @media(max-width:820px){ .charts{flex-direction:column;align-items:center} header{flex-direction:column;gap:8px;align-items:flex-start} }
+</style>
+</head>
+<body class="theme-light">
+  <div class="app" role="application">
+    <header>
+      <h1>إدارة الإتصالات الهاتفية</h1>
+      <div style="display:flex;gap:12px;align-items:center">
+        <label style="color:#fff;font-weight:600;margin:0 6px 0 0">اللون</label>
+        <select id="themeSelector" title="اختر ثيم">
+          <option value="theme-light">فاتح</option>
+          <option value="theme-dark">داكن</option>
+          <option value="theme-purple">بنفسجي</option>
+          <option value="theme-sky">أزرق سماوي</option>
+        </select>
+      </div>
+    </header>
+
+    <nav class="nav" aria-label="navigation">
+      <button class="nav-btn active" data-section="persons">الأشخاص</button>
+      <button class="nav-btn" data-section="categories">الفئات</button>
+      <button class="nav-btn" data-section="events">المناسبات</button>
+      <button class="nav-btn" data-section="exceptions">الاستثناءات</button>
+      <button class="nav-btn" data-section="schedules">جدولة الاتصالات</button>
+      <button class="nav-btn" data-section="stats">الإحصائيات</button>
+      <button class="nav-btn" data-section="data">استيراد / تصدير</button>
+    </nav>
+
+    <main>
+      <!-- الأشخاص -->
+      <section id="persons" class="panel">
+        <h2>إدارة الأشخاص</h2>
+
+        <form id="personForm">
+          <input type="hidden" id="personId" />
+          <div class="row">
+            <div style="flex:2">
+              <label for="personName">الاسم الكامل</label>
+              <input id="personName" type="text" placeholder="مثال: أحمد محمد" required />
+            </div>
+            <div style="flex:1">
+              <label for="personCategory">الفئة</label>
+              <select id="personCategory" required></select>
+            </div>
+            <div style="flex:1">
+              <label for="personPhone">الهاتف</label>
+              <input id="personPhone" type="tel" placeholder="+966..." />
+            </div>
+          </div>
+
+          <div class="row" style="margin-top:10px">
+            <div style="flex:1">
+              <label for="personPhone2">هاتف 2 (اختياري)</label>
+              <input id="personPhone2" type="tel" />
+            </div>
+            <div style="flex:1">
+              <label for="personPhone3">هاتف 3 (اختياري)</label>
+              <input id="personPhone3" type="tel" />
+            </div>
+            <div style="flex:1">
+              <label for="personRating">تقييم مبدئي (0-5)</label>
+              <input id="personRating" type="number" min="0" max="5" step="0.1" placeholder="مثلاً 4.2" />
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <label for="personNotes">ملاحظات / توصيات</label>
+            <textarea id="personNotes" placeholder="مثال: يحب الرياضة، يفضل الاتصال مساءً"></textarea>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button type="submit" class="btn primary">حفظ الشخص</button>
+            <button type="button" id="personReset" class="btn">مسح النموذج</button>
+            <button type="button" id="openCriteriaMgmt" class="btn" title="إدارة المعايير">إدارة المعايير</button>
+          </div>
+        </form>
+
+        <div style="margin-top:18px;display:flex;gap:12px;align-items:center">
+          <label>تصفية حسب الفئة:</label>
+          <select id="filterCategory"><option value="all">الكل</option></select>
+        </div>
+
+        <div style="margin-top:12px;overflow:auto">
+          <table>
+            <thead><tr><th>الاسم</th><th>الفئة</th><th>هاتف</th><th>تقييم</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
+            <tbody id="personsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- الفئات -->
+      <section id="categories" class="panel" style="display:none">
+        <h2>إدارة الفئات</h2>
+        <form id="categoryForm" style="max-width:700px">
+          <input type="hidden" id="catId"/>
+          <div style="display:flex;gap:10px;align-items:center">
+            <div style="flex:1">
+              <label for="catName">اسم الفئة</label>
+              <input id="catName" type="text" placeholder="مثال: عائلة" required />
+            </div>
+            <div style="width:220px">
+              <label>&nbsp;</label>
+              <div style="display:flex;gap:8px">
+                <button class="btn primary" type="submit">حفظ</button>
+                <button type="button" id="catClear" class="btn">مسح</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div style="margin-top:12px;overflow:auto">
+          <table>
+            <thead><tr><th>اسم الفئة</th><th>إجراءات</th></tr></thead>
+            <tbody id="catsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- المناسبات -->
+      <section id="events" class="panel" style="display:none">
+        <h2>إدارة المناسبات</h2>
+        <form id="eventForm" style="max-width:900px">
+          <input type="hidden" id="eventId" />
+          <div class="row">
+            <div style="flex:2">
+              <label for="eventName">اسم المناسبة</label>
+              <input id="eventName" type="text" required />
+            </div>
+            <div style="flex:1">
+              <label for="eventType">النوع</label>
+              <select id="eventType" required>
+                <option value="دينية إسلامية">دينية إسلامية</option>
+                <option value="عائلية">عائلية</option>
+                <option value="اجتماعية">اجتماعية</option>
+                <option value="شخصية">شخصية</option>
+                <option value="آخر">آخر</option>
+              </select>
+            </div>
+            <div style="flex:1">
+              <label for="eventStart">تاريخ البداية</label>
+              <input id="eventStart" type="date" required/>
+            </div>
+            <div style="flex:1">
+              <label for="eventEnd">تاريخ النهاية</label>
+              <input id="eventEnd" type="date" />
+            </div>
+          </div>
+
+          <div style="margin-top:8px">
+            <label for="eventNotes">ملاحظات</label>
+            <textarea id="eventNotes"></textarea>
+          </div>
+
+          <div style="margin-top:10px">
+            <button class="btn primary" type="submit">حفظ المناسبة</button>
+            <button id="eventReset" type="button" class="btn">مسح</button>
+          </div>
+        </form>
+
+        <div style="margin-top:12px;overflow:auto">
+          <table>
+            <thead><tr><th>الاسم</th><th>النوع</th><th>بداية</th><th>نهاية</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
+            <tbody id="eventsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- الاستثناءات -->
+      <section id="exceptions" class="panel" style="display:none">
+        <h2>إدارة الاستثناءات</h2>
+        <form id="exceptionForm" style="max-width:700px">
+          <div style="display:flex;gap:8px;align-items:center">
+            <div style="flex:2">
+              <label for="exceptionPerson">اختر شخص</label>
+              <select id="exceptionPerson"></select>
+            </div>
+            <div style="flex:1">
+              <label for="exceptionType">نوع</label>
+              <select id="exceptionType">
+                <option value="والد">والد / والدة</option>
+                <option value="جد">جد / جدة</option>
+                <option value="معلم حقيقي">المعلم الحقيقي</option>
+              </select>
+            </div>
+            <div style="width:220px">
+              <label>&nbsp;</label>
+              <div style="display:flex;gap:8px">
+                <button class="btn primary" type="submit">إضافة استثناء</button>
+                <button id="exceptionClear" type="button" class="btn">مسح</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div style="margin-top:12px;overflow:auto">
+          <table>
+            <thead><tr><th>الشخص</th><th>النوع</th><th>إجراءات</th></tr></thead>
+            <tbody id="exceptionsTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- جداول الاتصالات -->
+      <section id="schedules" class="panel" style="display:none">
+        <h2>جدولة الاتصالات</h2>
+
+        <form id="scheduleForm" style="max-width:900px">
+          <input type="hidden" id="scheduleId"/>
+          <div class="row">
+            <div style="flex:2">
+              <label for="schedulePersons">اختر الأشخاص (متعدد)</label>
+              <select id="schedulePersons" multiple style="height:90px"></select>
+            </div>
+            <div style="flex:1">
+              <label for="scheduleEvent">المناسبة</label>
+              <select id="scheduleEvent" required></select>
+            </div>
+            <div style="flex:1">
+              <label for="scheduleDatetime">تاريخ ووقت</label>
+              <input id="scheduleDatetime" type="datetime-local" required />
+            </div>
+            <div style="flex:1">
+              <label for="scheduleType">النوع</label>
+              <select id="scheduleType" required>
+                <option value="مكالمة">مكالمة هاتفية</option>
+                <option value="رسالة">رسالة نصية</option>
+                <option value="اجتماع">اجتماع</option>
+                <option value="تواصل اجتماعي">تواصل اجتماعي</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="margin-top:8px">
+            <label for="scheduleNotes">ملاحظات</label>
+            <textarea id="scheduleNotes"></textarea>
+          </div>
+
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <label>التكرار</label>
+            <select id="recurrenceFreq">
+              <option value="none">لا يوجد</option>
+              <option value="days">كل X أيام</option>
+              <option value="weeks">كل X أسابيع</option>
+              <option value="months">كل X أشهر</option>
+            </select>
+            <input id="recurrenceInterval" type="number" min="1" value="1" style="width:90px" />
+            <label>عدد التكرارات (فارغ = لا نهائي حتى تاريخ الانتهاء)</label>
+            <input id="recurrenceCount" type="number" min="1" style="width:110px" />
+            <label>أو حتى تاريخ</label>
+            <input id="recurrenceUntil" type="date" />
+          </div>
+
+          <div style="margin-top:12px;border:1px solid #eee;padding:10px;border-radius:8px">
+            <h3 style="margin-top:0">إعدادات التذكير</h3>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <label><input type="checkbox" id="reminderEnabled" checked /> تفعيل التذكير</label>
+              <label>قبل الموعد بـ:</label>
+              <input type="number" id="reminderMinutes" min="1" value="30" style="width:70px" /> دقيقة
+              <label>أو</label>
+              <input type="number" id="reminderHours" min="1" value="1" style="width:70px" /> ساعة
+              <label>أو</label>
+              <input type="number" id="reminderDays" min="1" value="0" style="width:70px" /> يوم
+            </div>
+          </div>
+
+          <div style="margin-top:10px">
+            <button class="btn primary" type="submit">حفظ الموعد</button>
+            <button id="scheduleReset" type="button" class="btn">مسح</button>
+            <button id="testNotify" type="button" class="btn warn">اختبار إشعار الآن</button>
+          </div>
+        </form>
+
+        <div style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label>فلتر حسب المناسبة</label>
+          <select id="filterEvent"><option value="all">الكل</option></select>
+          <label>فلتر حسب الفئة</label>
+          <select id="filterCat"><option value="all">الكل</option></select>
+          <label>فلتر حسب الشخص</label>
+          <select id="filterPerson"><option value="all">الكل</option></select>
+        </div>
+
+        <div style="margin-top:12px;overflow:auto">
+          <table>
+            <thead><tr><th>الأشخاص</th><th>الفئات</th><th>المناسبة</th><th>التاريخ/الحدث القادم</th><th>النوع</th><th>التكرار</th><th>ملاحظات</th><th>إجراءات</th></tr></thead>
+            <tbody id="schedulesTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- الإحصائيات -->
+      <section id="stats" class="panel" style="display:none">
+        <h2>الإحصائيات والتحليل</h2>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+          <label>فلتر فئة للإحصاء</label>
+          <select id="statsFilter"><option value="all">الكل</option></select>
+          <button id="refreshStats" class="btn">تحديث</button>
+        </div>
+
+        <div class="charts">
+          <div class="chart-card panel"><canvas id="barChart"></canvas></div>
+          <div class="chart-card panel"><canvas id="pieChart"></canvas></div>
+          <div class="chart-card panel"><canvas id="doughnutChart"></canvas></div>
+        </div>
+      </section>
+
+      <!-- استيراد/تصدير -->
+      <section id="data" class="panel" style="display:none">
+        <h2>استيراد / تصدير قاعدة البيانات</h2>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button id="exportBtn" class="btn success">تصدير JSON</button>
+          <label for="importFile" class="btn warn" style="cursor:pointer">استيراد JSON</label>
+          <input id="importFile" type="file" accept="application/json" style="display:none" />
+          <button id="clearAll" class="btn danger">مسح جميع البيانات</button>
+        </div>
+
+        <div style="margin-top:12px">
+          <label>معاينة سريع لقاعدة البيانات (JSON)</label>
+          <textarea id="dbPreview" rows="12" style="width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ef;background:transparent"></textarea>
+        </div>
+
+        <!-- إعدادات المزامنة مع الخادم -->
+        <div style="margin-top:20px;border-top:1px solid #eee;padding-top:12px">
+          <h3>إعدادات المزامنة مع الخادم (اختياري)</h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <label><input type="checkbox" id="syncEnabled" /> تفعيل المزامنة</label>
+            <label>رابط الخادم:</label>
+            <input type="text" id="backendUrl" placeholder="https://example.com/api" style="flex:1;min-width:200px" />
+            <button id="saveSyncSettings" class="btn primary">حفظ الإعدادات</button>
+            <button id="syncNow" class="btn">مزامنة الآن</button>
+          </div>
+          <div id="syncStatus" class="small" style="margin-top:8px"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="small">نسخة محلية — LocalStorage — يعمل بدون اتصال بالإنترنت</div>
+    </footer>
+  </div>
+
+  <!-- Dialogs -->
+  <dialog id="criteriaDialog">
+    <h3>إدارة المعايير و الأوزان</h3>
+    <form id="criteriaForm">
+      <div style="display:flex;gap:8px;align-items:center">
+        <div style="flex:2">
+          <label>اسم المعيار</label>
+          <input id="critName" required />
+        </div>
+        <div style="width:140px">
+          <label>الوزن (1-10)</label>
+          <input id="critWeight" type="number" min="1" max="10" value="5" required />
+        </div>
+        <div style="width:160px">
+          <label>فئة المعيار</label>
+          <select id="critCategory">
+            <option value="مشتركة">مشتركة</option>
+            <option value="عائلة">عائلة</option>
+            <option value="أصدقاء">أصدقاء</option>
+            <option value="زملاء عمل">زملاء عمل</option>
+            <option value="صفات شخصية">صفات شخصية</option>
+            <option value="آخر">آخر</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <label>الوصف</label>
+        <textarea id="critDesc"></textarea>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button type="submit" class="btn primary">حفظ المعيار</button>
+        <button id="critCancel" type="button" class="btn">إغلاق</button>
+      </div>
+    </form>
+    <hr/>
+    <div>
+      <h4>قائمة المعايير</h4>
+      <table>
+        <thead><tr><th>الاسم</th><th>الوصف</th><th>الفئة</th><th>الوزن</th><th>إجراءات</th></tr></thead>
+        <tbody id="criteriaTbody"></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <dialog id="evaluateDialog">
+    <h3>تقييم تفصيلي — <span id="evalPersonName"></span></h3>
+    <form id="evaluateForm">
+      <div id="criteriaInputs" style="max-height:420px;overflow:auto"></div>
+      <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+        <label>حساب تلقائي للتقييم: </label>
+        <input id="evalComputed" readonly />
+        <button type="submit" class="btn primary">حفظ التقييم</button>
+        <button id="evalCancel" type="button" class="btn">إغلاق</button>
+      </div>
+    </form>
+  </dialog>
+
+<script>
+/* =========================
+   LocalStorage keys & initial empty data
+   ========================= */
+const LS = {
+  categories: 'app_categories_v2',
+  persons: 'app_persons_v2',
+  events: 'app_events_v2',
+  exceptions: 'app_exceptions_v2',
+  schedules: 'app_schedules_v2',
+  criteria: 'app_criteria_v2',
+  evaluations: 'app_evaluations_v2',
+  settings: 'app_settings_v2'
+};
+
+function safeParse(s, fallback){ try{ return JSON.parse(s); }catch(e){ return fallback; } }
+function loadOrEmpty(key){ const raw = localStorage.getItem(key); if(!raw){ localStorage.setItem(key, JSON.stringify([])); return []; } return safeParse(raw, []); }
+let categories = loadOrEmpty(LS.categories);
+let persons = loadOrEmpty(LS.persons);
+let events = loadOrEmpty(LS.events);
+let exceptions = loadOrEmpty(LS.exceptions);
+let schedules = loadOrEmpty(LS.schedules);
+let criteria = loadOrEmpty(LS.criteria);
+let evaluations = loadOrEmpty(LS.evaluations);
+let settings = safeParse(localStorage.getItem(LS.settings), { 
+  theme:'theme-light', 
+  syncEnabled:false, 
+  backendUrl:'',
+  reminderMinutes: 30,
+  reminderHours: 1,
+  reminderDays: 0
+});
+
+function save(key,val){ localStorage.setItem(key, JSON.stringify(val)); }
+
+/* =========================
+   DOM refs
+   ========================= */
+const navBtns = document.querySelectorAll('.nav .nav-btn');
+const sections = { persons: document.getElementById('persons'), categories: document.getElementById('categories'),
+  events: document.getElementById('events'), exceptions: document.getElementById('exceptions'),
+  schedules: document.getElementById('schedules'), stats: document.getElementById('stats'),
+  data: document.getElementById('data') };
+
+/* Persons */
+const personForm = document.getElementById('personForm');
+const personIdInput = document.getElementById('personId');
+const personName = document.getElementById('personName');
+const personCategory = document.getElementById('personCategory');
+const personPhone = document.getElementById('personPhone');
+const personPhone2 = document.getElementById('personPhone2');
+const personPhone3 = document.getElementById('personPhone3');
+const personRating = document.getElementById('personRating');
+const personNotes = document.getElementById('personNotes');
+const personReset = document.getElementById('personReset');
+const personsTbody = document.getElementById('personsTbody');
+const filterCategory = document.getElementById('filterCategory');
+const openCriteriaMgmt = document.getElementById('openCriteriaMgmt');
+
+/* Categories */
+const catForm = document.getElementById('categoryForm');
+const catId = document.getElementById('catId');
+const catName = document.getElementById('catName');
+const catClear = document.getElementById('catClear');
+const catsTbody = document.getElementById('catsTbody');
+
+/* Events */
+const eventForm = document.getElementById('eventForm');
+const eventId = document.getElementById('eventId');
+const eventName = document.getElementById('eventName');
+const eventType = document.getElementById('eventType');
+const eventStart = document.getElementById('eventStart');
+const eventEnd = document.getElementById('eventEnd');
+const eventNotes = document.getElementById('eventNotes');
+const eventReset = document.getElementById('eventReset');
+const eventsTbody = document.getElementById('eventsTbody');
+
+/* Exceptions */
+const exceptionForm = document.getElementById('exceptionForm');
+const exceptionPerson = document.getElementById('exceptionPerson');
+const exceptionType = document.getElementById('exceptionType');
+const exceptionClear = document.getElementById('exceptionClear');
+const exceptionsTbody = document.getElementById('exceptionsTbody');
+
+/* Schedules */
+const scheduleForm = document.getElementById('scheduleForm');
+const scheduleId = document.getElementById('scheduleId');
+const schedulePersons = document.getElementById('schedulePersons');
+const scheduleEvent = document.getElementById('scheduleEvent');
+const scheduleDatetime = document.getElementById('scheduleDatetime');
+const scheduleType = document.getElementById('scheduleType');
+const scheduleNotes = document.getElementById('scheduleNotes');
+const scheduleReset = document.getElementById('scheduleReset');
+const schedulesTbody = document.getElementById('schedulesTbody');
+const filterEvent = document.getElementById('filterEvent');
+const filterCat = document.getElementById('filterCat');
+const filterPerson = document.getElementById('filterPerson');
+const recurrenceFreq = document.getElementById('recurrenceFreq');
+const recurrenceInterval = document.getElementById('recurrenceInterval');
+const recurrenceCount = document.getElementById('recurrenceCount');
+const recurrenceUntil = document.getElementById('recurrenceUntil');
+const reminderEnabled = document.getElementById('reminderEnabled');
+const reminderMinutes = document.getElementById('reminderMinutes');
+const reminderHours = document.getElementById('reminderHours');
+const reminderDays = document.getElementById('reminderDays');
+const testNotify = document.getElementById('testNotify');
+
+/* Stats */
+const barCtx = document.getElementById('barChart').getContext('2d');
+const pieCtx = document.getElementById('pieChart').getContext('2d');
+const doughCtx = document.getElementById('doughnutChart').getContext('2d');
+const statsFilter = document.getElementById('statsFilter');
+const refreshStats = document.getElementById('refreshStats');
+let charts = { bar:null, pie:null, dough:null };
+
+/* Data */
+const exportBtn = document.getElementById('exportBtn');
+const importFile = document.getElementById('importFile');
+const dbPreview = document.getElementById('dbPreview');
+const clearAllBtn = document.getElementById('clearAll');
+const syncEnabled = document.getElementById('syncEnabled');
+const backendUrl = document.getElementById('backendUrl');
+const saveSyncSettings = document.getElementById('saveSyncSettings');
+const syncNow = document.getElementById('syncNow');
+const syncStatus = document.getElementById('syncStatus');
+
+/* Theme and Criteria/Eval Dialogs */
+const themeSelector = document.getElementById('themeSelector');
+const criteriaDialog = document.getElementById('criteriaDialog');
+const criteriaForm = document.getElementById('criteriaForm');
+const critName = document.getElementById('critName');
+const critWeight = document.getElementById('critWeight');
+const critCategory = document.getElementById('critCategory');
+const critDesc = document.getElementById('critDesc');
+const critCancel = document.getElementById('critCancel');
+const criteriaTbody = document.getElementById('criteriaTbody');
+
+const evaluateDialog = document.getElementById('evaluateDialog');
+const evaluateForm = document.getElementById('evaluateForm');
+const criteriaInputs = document.getElementById('criteriaInputs');
+const evalPersonName = document.getElementById('evalPersonName');
+const evalComputed = document.getElementById('evalComputed');
+const evalCancel = document.getElementById('evalCancel');
+
+let editingCriterionId = null;
+let currentEvalPersonId = null;
+
+/* =========================
+   Navigation
+   ========================= */
+navBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    navBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const sec = btn.getAttribute('data-section');
+    Object.keys(sections).forEach(k=> sections[k].style.display = (k===sec? 'block':'none'));
+    if(sec==='stats') renderStats();
+    if(sec==='data') previewDB();
+  });
+});
+
+/* =========================
+   Utilities
+   ========================= */
+function uid(list){ return list.length? Math.max(...list.map(i=>i.id||0))+1 : 1; }
+
+function refreshAllSelects(){
+  personCategory.innerHTML = '';
+  filterCategory.innerHTML = '<option value="all">الكل</option>';
+  statsFilter.innerHTML = '<option value="all">الكل</option>';
+  filterCat.innerHTML = '<option value="all">الكل</option>';
+
+  categories.forEach(cat=>{
+    const o=document.createElement('option'); o.value=cat; o.textContent=cat;
+    personCategory.appendChild(o);
+    filterCategory.appendChild(o.cloneNode(true));
+    statsFilter.appendChild(o.cloneNode(true));
+    filterCat.appendChild(o.cloneNode(true));
+  });
+
+  schedulePersons.innerHTML = '';
+  exceptionPerson.innerHTML = '';
+  filterPerson.innerHTML = '<option value="all">الكل</option>';
+  persons.forEach(p=>{
+    const op=document.createElement('option'); op.value=p.id; op.textContent=p.name;
+    schedulePersons.appendChild(op);
+    exceptionPerson.appendChild(op.cloneNode(true));
+    filterPerson.appendChild(op.cloneNode(true));
+  });
+
+  scheduleEvent.innerHTML = '';
+  filterEvent.innerHTML = '<option value="all">الكل</option>';
+  events.forEach(ev=>{
+    const oe=document.createElement('option'); oe.value=ev.id; oe.textContent=ev.name;
+    scheduleEvent.appendChild(oe);
+    filterEvent.appendChild(oe.cloneNode(true));
+  });
+}
+
+/* =========================
+   Render lists/tables
+   ========================= */
+function renderPersonsTable(){
+  personsTbody.innerHTML = '';
+  const fc = filterCategory.value;
+  const list = fc==='all'? persons : persons.filter(p=>p.category===fc);
+  if(list.length===0){ personsTbody.innerHTML = '<tr><td colspan="6">لا يوجد أشخاص</td></tr>'; return; }
+  list.forEach(p=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${p.name}</td><td>${p.category}</td><td>${(p.phones||[]).join(' / ')}</td><td>${p.rating!=null?p.rating:'-'}</td><td>${p.notes||'-'}</td>
+      <td class="actions">
+        <button class="btn" data-id="${p.id}" data-act="edit-person">تعديل</button>
+        <button class="btn" data-id="${p.id}" data-act="eval-person">تقييم</button>
+        <button class="btn danger" data-id="${p.id}" data-act="del-person">حذف</button>
+      </td>`;
+    personsTbody.appendChild(tr);
+  });
+}
+
+function renderCats(){
+  catsTbody.innerHTML = '';
+  if(categories.length===0){ catsTbody.innerHTML='<tr><td colspan="2">لا توجد فئات</td></tr>'; return; }
+  categories.forEach((c,idx)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${c}</td>
+      <td class="actions">
+        <button class="btn" data-idx="${idx}" data-act="edit-cat">تعديل</button>
+        <button class="btn danger" data-idx="${idx}" data-act="del-cat">حذف</button>
+      </td>`;
+    catsTbody.appendChild(tr);
+  });
+}
+
+function renderEvents(){
+  eventsTbody.innerHTML = '';
+  if(events.length===0){ eventsTbody.innerHTML='<tr><td colspan="6">لا توجد مناسبات</td></tr>'; return; }
+  events.forEach(ev=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${ev.name}</td><td>${ev.type}</td><td>${ev.start}</td><td>${ev.end||'-'}</td><td>${ev.notes||'-'}</td>
+      <td class="actions">
+        <button class="btn" data-id="${ev.id}" data-act="edit-ev">تعديل</button>
+        <button class="btn danger" data-id="${ev.id}" data-act="del-ev">حذف</button>
+      </td>`;
+    eventsTbody.appendChild(tr);
+  });
+}
+
+function renderExceptions(){
+  exceptionsTbody.innerHTML = '';
+  if(exceptions.length===0){ exceptionsTbody.innerHTML='<tr><td colspan="3">لا توجد استثناءات</td></tr>'; return; }
+  exceptions.forEach((ex,idx)=>{
+    const p = persons.find(pp=>pp.id===ex.personId);
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td>${p? p.name : 'غير معروف'}</td><td>${ex.type}</td>
+      <td class="actions"><button class="btn danger" data-idx="${idx}" data-act="del-exc">حذف</button></td>`;
+    exceptionsTbody.appendChild(tr);
+  });
+}
+
+/* For schedules, compute next occurrence given recurrence */
+function nextOccurrence(baseIso, recurrence){
+  if(!recurrence || recurrence.freq==='none') return baseIso;
+  const start = new Date(baseIso);
+  const interval = Math.max(1, parseInt(recurrence.interval)||1);
+  const now = new Date();
+  let candidate = new Date(baseIso);
+
+  // If count is set, occurrences are limited; but for next occurrence we loop until > now or limit exceeded
+  let occ = 0;
+  const maxLoop = 1000;
+  while(candidate < now && occ < maxLoop){
+    occ++;
+    if(recurrence.freq === 'days') candidate.setDate(candidate.getDate() + interval);
+    else if(recurrence.freq === 'weeks') candidate.setDate(candidate.getDate() + 7*interval);
+    else if(recurrence.freq === 'months') candidate.setMonth(candidate.getMonth() + interval);
+    // enforce until
+    if(recurrence.until){
+      const untilDate = new Date(recurrence.until);
+      if(candidate > untilDate) return null;
+    }
+    if(recurrence.count){
+      if(occ >= recurrence.count) return null;
+    }
+  }
+  return candidate.toISOString();
+}
+
+function renderSchedules(){
+  schedulesTbody.innerHTML = '';
+  const fe = filterEvent.value, fc = filterCat.value, fp = filterPerson.value;
+  let list = schedules.slice();
+  if(fe!=='all') list = list.filter(s=>String(s.eventId)===String(fe));
+  if(fp!=='all') list = list.filter(s=> (s.personIds||[]).includes(parseInt(fp)));
+  if(fc!=='all') list = list.filter(s=>{
+    const p = persons.find(pp=> (s.personIds||[]).some(id => { const pp2 = persons.find(qq=>qq.id===id); return pp2 && pp2.category===fc; }) );
+    return p;
+  });
+  if(list.length===0){ schedulesTbody.innerHTML='<tr><td colspan="8">لا توجد مواعيد</td></tr>'; return; }
+  list.forEach(s=>{
+    const personNames = (s.personIds||[]).map(id => { const p = persons.find(pp=>pp.id===id); return p? p.name : '(مجهول)'; }).join(' / ');
+    const categoriesList = [...new Set((s.personIds||[]).map(id=>{ const p = persons.find(pp=>pp.id===id); return p? p.category:'-'; }))].join(' / ');
+    const ev = events.find(e=>e.id===s.eventId);
+    const next = nextOccurrence(s.datetime, s.recurrence);
+    const recurrenceText = (s.recurrence && s.recurrence.freq!=='none')? `${s.recurrence.interval} ${s.recurrence.freq}` : 'لا';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${personNames}</td><td>${categoriesList||'-'}</td><td>${ev?ev.name:'-'}</td><td>${next? new Date(next).toLocaleString() : 'انتهى'}</td><td>${s.type}</td><td>${recurrenceText}</td><td>${s.notes||'-'}</td>
+      <td class="actions">
+        <button class="btn" data-id="${s.id}" data-act="edit-sched">تعديل</button>
+        <button class="btn danger" data-id="${s.id}" data-act="del-sched">حذف</button>
+      </td>`;
+    schedulesTbody.appendChild(tr);
+  });
+}
+
+/* =========================
+   Criteria management
+   ========================= */
+function renderCriteriaTable(){
+  criteriaTbody.innerHTML = '';
+  if(criteria.length===0){ criteriaTbody.innerHTML = '<tr><td colspan="5">لا توجد معايير</td></tr>'; return; }
+  criteria.forEach((c,idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${c.name}</td><td>${c.desc||'-'}</td><td>${c.category}</td><td>${c.weight}</td>
+      <td class="actions"><button class="btn" data-idx="${idx}" data-act="edit-crit">تعديل</button><button class="btn danger" data-idx="${idx}" data-act="del-crit">حذف</button></td>`;
+    criteriaTbody.appendChild(tr);
+  });
+}
+
+/* =========================
+   Handlers: Categories
+   ========================= */
+const catFormEl = catForm;
+catFormEl.addEventListener('submit', e=>{
+  e.preventDefault();
+  const name = catName.value.trim(); if(!name) return alert('أدخل اسم الفئة');
+  if(catId.value){ const idx = parseInt(catId.value); categories[idx] = name; }
+  else categories.push(name);
+  save(LS.categories, categories);
+  catName.value=''; catId.value='';
+  refreshAllSelects(); renderCats(); renderPersonsTable();
+});
+catClear.addEventListener('click', ()=>{ catName.value=''; catId.value=''; });
+
+catsTbody.addEventListener('click', e=>{
+  const act = e.target.getAttribute('data-act'), idx = e.target.getAttribute('data-idx');
+  if(act==='edit-cat'){ catId.value = idx; catName.value = categories[idx]; window.scrollTo({top:0,behavior:'smooth'}); }
+  if(act==='del-cat'){ if(confirm('حذف الفئة سيؤثر على الأشخاص المرتبطين — هل تريد المتابعة؟')) {
+    const name = categories[idx]; categories.splice(idx,1);
+    persons = persons.map(p=> p.category===name? {...p, category:'آخر'} : p );
+    save(LS.categories, categories); save(LS.persons, persons);
+    refreshAllSelects(); renderCats(); renderPersonsTable();
+  }}
+});
+
+/* =========================
+   Handlers: Persons
+   ========================= */
+personForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const name = personName.value.trim(); if(!name) return alert('الاسم مطلوب');
+  const categoryVal = personCategory.value; if(!categoryVal) return alert('اختر فئة');
+  const phones = []; if(personPhone.value.trim()) phones.push(personPhone.value.trim());
+  if(personPhone2.value.trim()) phones.push(personPhone2.value.trim());
+  if(personPhone3.value.trim()) phones.push(personPhone3.value.trim());
+  const rating = personRating.value ? parseFloat(personRating.value) : null;
+  const notes = personNotes.value.trim();
+
+  if(personIdInput.value){
+    const id = parseInt(personIdInput.value); const idx = persons.findIndex(p=>p.id===id);
+    if(idx>-1){ persons[idx] = { id, name, phones, category:categoryVal, rating, notes }; }
+  } else {
+    persons.push({ id: uid(persons), name, phones, category:categoryVal, rating, notes });
+  }
+
+  save(LS.persons, persons);
+  personForm.reset(); personIdInput.value=''; refreshAllSelects(); renderPersonsTable();
+});
+
+personsTbody.addEventListener('click', e=>{
+  const id = e.target.getAttribute('data-id'); if(!id) return;
+  const act = e.target.getAttribute('data-act');
+  if(act==='edit-person'){
+    const p = persons.find(pp=>pp.id===parseInt(id)); if(!p) return;
+    personIdInput.value = p.id; personName.value = p.name;
+    personCategory.value = p.category; personPhone.value = p.phones[0]||''; personPhone2.value = p.phones[1]||''; personPhone3.value = p.phones[2]||'';
+    personRating.value = p.rating!=null? p.rating : ''; personNotes.value = p.notes||'';
+    window.scrollTo({top:0,behavior:'smooth'});
+  } else if(act==='del-person'){
+    if(confirm('هل تريد حذف هذا الشخص؟')){
+      persons = persons.filter(p=>p.id!==parseInt(id));
+      exceptions = exceptions.filter(ex=>ex.personId!==parseInt(id));
+      schedules = schedules.map(s=>{ s.personIds = (s.personIds||[]).filter(pid=>pid!==parseInt(id)); return s; }).filter(s=> (s.personIds||[]).length>0 );
+      save(LS.persons, persons); save(LS.exceptions, exceptions); save(LS.schedules, schedules);
+      refreshAllSelects(); renderPersonsTable(); renderExceptions(); renderSchedules();
+    }
+  } else if(act==='eval-person'){
+    openEvaluation(parseInt(id));
+  }
+});
+personReset.addEventListener('click', ()=>{ personForm.reset(); personIdInput.value=''; });
+
+/* =========================
+   Events handlers
+   ========================= */
+eventForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const name = eventName.value.trim(); if(!name) return alert('اسم المناسبة مطلوب');
+  const type = eventType.value; const start = eventStart.value; if(!start) return alert('تاريخ البداية مطلوب');
+  const end = eventEnd.value || null; const notes = eventNotes.value.trim();
+  if(eventId.value){
+    const id = parseInt(eventId.value); const idx = events.findIndex(ev=>ev.id===id);
+    if(idx>-1){ events[idx] = {id,name,type,start,end,notes}; }
+  } else {
+    events.push({ id: uid(events), name, type, start, end, notes });
+  }
+  save(LS.events, events); eventForm.reset(); eventId.value=''; refreshAllSelects(); renderEvents();
+});
+eventsTbody.addEventListener('click', e=>{
+  const id = parseInt(e.target.getAttribute('data-id')); const act = e.target.getAttribute('data-act');
+  if(act==='edit-ev'){
+    const ev = events.find(x=>x.id===id); if(!ev) return;
+    eventId.value = ev.id; eventName.value=ev.name; eventType.value=ev.type; eventStart.value=ev.start; eventEnd.value=ev.end || ''; eventNotes.value=ev.notes||'';
+    window.scrollTo({top:0,behavior:'smooth'});
+  } else if(act==='del-ev'){
+    if(confirm('حذف المناسبة سيحذف المواعيد المرتبطة — متابعة؟')){
+      events = events.filter(ev=>ev.id!==id);
+      schedules = schedules.filter(s=>s.eventId!==id);
+      save(LS.events, events); save(LS.schedules, schedules);
+      refreshAllSelects(); renderEvents(); renderSchedules();
+    }
+  }
+});
+eventReset.addEventListener('click', ()=>{ eventForm.reset(); eventId.value=''; });
+
+/* =========================
+   Exceptions handlers
+   ========================= */
+exceptionForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const pid = parseInt(exceptionPerson.value); const type = exceptionType.value;
+  if(!pid || !type) return alert('اختر الشخص والنوع');
+  if(!exceptions.some(ex=>ex.personId===pid && ex.type===type)){
+    exceptions.push({ id: uid(exceptions), personId: pid, type });
+    save(LS.exceptions, exceptions);
+  }
+  renderExceptions();
+});
+exceptionsTbody.addEventListener('click', e=>{
+  const idx = parseInt(e.target.getAttribute('data-idx')); if(isNaN(idx)) return;
+  if(confirm('حذف الاستثناء؟')){ exceptions.splice(idx,1); save(LS.exceptions, exceptions); renderExceptions(); }
+});
+exceptionClear.addEventListener('click', ()=>{ exceptionForm.reset(); });
+
+/* =========================
+   Schedules handlers (supports multiple persons & recurrence)
+   ========================= */
+scheduleForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const selectedOptions = Array.from(schedulePersons.selectedOptions).map(o=>parseInt(o.value));
+  if(selectedOptions.length===0) return alert('اختر شخص واحد على الأقل');
+  const eventIdVal = parseInt(scheduleEvent.value);
+  const dt = scheduleDatetime.value; const type = scheduleType.value; const notes = scheduleNotes.value.trim();
+  if(!eventIdVal || !dt || !type) return alert('املأ الحقول المطلوبة');
+
+  // recurrence object
+  const rec = { freq: recurrenceFreq.value, interval: parseInt(recurrenceInterval.value)||1 };
+  if(recurrenceCount.value) rec.count = parseInt(recurrenceCount.value);
+  if(recurrenceUntil.value) rec.until = recurrenceUntil.value;
+
+  // reminder settings
+  const reminder = {
+    enabled: reminderEnabled.checked,
+    minutes: parseInt(reminderMinutes.value) || 0,
+    hours: parseInt(reminderHours.value) || 0,
+    days: parseInt(reminderDays.value) || 0
+  };
+
+  if(scheduleId.value){
+    const id = parseInt(scheduleId.value); const idx = schedules.findIndex(s=>s.id===id);
+    if(idx>-1){ schedules[idx] = { id, personIds: selectedOptions, eventId: eventIdVal, datetime: dt, type, notes, recurrence: rec, reminder }; }
+  } else {
+    schedules.push({ id: uid(schedules), personIds: selectedOptions, eventId: eventIdVal, datetime: dt, type, notes, recurrence: rec, reminder });
+  }
+  save(LS.schedules, schedules);
+  scheduleForm.reset(); scheduleId.value=''; 
+  // Reset reminder settings to defaults
+  reminderEnabled.checked = true;
+  reminderMinutes.value = settings.reminderMinutes || 30;
+  reminderHours.value = settings.reminderHours || 1;
+  reminderDays.value = settings.reminderDays || 0;
+  
+  refreshAllSelects(); renderSchedules();
+  // Schedule notifications for this event
+  scheduleNotifications();
+});
+schedulesTbody.addEventListener('click', e=>{
+  const id = parseInt(e.target.getAttribute('data-id')); const act = e.target.getAttribute('data-act');
+  if(act==='edit-sched'){
+    const s = schedules.find(x=>x.id===id); if(!s) return;
+    scheduleId.value = s.id;
+    // set multiple selected options
+    Array.from(schedulePersons.options).forEach(opt => opt.selected = (s.personIds||[]).includes(parseInt(opt.value)));
+    scheduleEvent.value = s.eventId; scheduleDatetime.value = s.datetime; scheduleType.value = s.type; scheduleNotes.value = s.notes||'';
+    recurrenceFreq.value = s.recurrence ? s.recurrence.freq : 'none';
+    recurrenceInterval.value = s.recurrence ? (s.recurrence.interval||1) : 1;
+    recurrenceCount.value = s.recurrence && s.recurrence.count ? s.recurrence.count : '';
+    recurrenceUntil.value = s.recurrence && s.recurrence.until ? s.recurrence.until : '';
+    // Set reminder values
+    if(s.reminder) {
+      reminderEnabled.checked = s.reminder.enabled !== false;
+      reminderMinutes.value = s.reminder.minutes || 30;
+      reminderHours.value = s.reminder.hours || 1;
+      reminderDays.value = s.reminder.days || 0;
+    }
+    window.scrollTo({top:0,behavior:'smooth'});
+  } else if(act==='del-sched'){
+    if(confirm('حذف الموعد؟')){ schedules = schedules.filter(x=>x.id!==id); save(LS.schedules, schedules); renderSchedules(); }
+  }
+});
+scheduleReset.addEventListener('click', ()=>{ 
+  scheduleForm.reset(); 
+  scheduleId.value=''; 
+  // Reset reminder settings to defaults
+  reminderEnabled.checked = true;
+  reminderMinutes.value = settings.reminderMinutes || 30;
+  reminderHours.value = settings.reminderHours || 1;
+  reminderDays.value = settings.reminderDays || 0;
+});
+
+filterEvent.addEventListener('change', renderSchedules);
+filterCat.addEventListener('change', renderSchedules);
+filterPerson.addEventListener('change', renderSchedules);
+
+/* =========================
+   Criteria management handlers (add/edit/delete)
+   ========================= */
+criteriaForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const name = critName.value.trim(); if(!name) return alert('أدخل اسم المعيار');
+  const weight = parseInt(critWeight.value)||5;
+  const cat = critCategory.value; const desc = critDesc.value.trim();
+  if(editingCriterionId!=null){
+    criteria[editingCriterionId] = { id: criteria[editingCriterionId].id, name, weight, category:cat, desc };
+  } else {
+    criteria.push({ id: uid(criteria), name, weight, category:cat, desc });
+  }
+  save(LS.criteria, criteria);
+  editingCriterionId = null;
+  critName.value = ''; critWeight.value = 5; critDesc.value=''; critCategory.value='مشتركة';
+  renderCriteriaTable();
+});
+critCancel.addEventListener('click', ()=> criteriaDialog.close());
+
+criteriaTbody.addEventListener('click', e=>{
+  const act = e.target.getAttribute('data-act'); const idx = parseInt(e.target.getAttribute('data-idx'));
+  if(act==='edit-crit'){
+    const c = criteria[idx]; if(!c) return;
+    editingCriterionId = idx;
+    critName.value = c.name; critWeight.value = c.weight; critCategory.value = c.category; critDesc.value = c.desc||'';
+  } else if(act==='del-crit'){
+    if(confirm('حذف المعيار؟')){
+      criteria.splice(idx,1); save(LS.criteria, criteria); renderCriteriaTable();
+    }
+  }
+});
+
+/* Open criteria dialog */
+openCriteriaMgmt.addEventListener('click', ()=> {
+  criteriaDialog.showModal();
+  renderCriteriaTable();
+});
+
+/* =========================
+   Evaluation UI: open, fill, compute, save
+   ========================= */
+function openEvaluation(personId){
+  currentEvalPersonId = personId;
+  const person = persons.find(p=>p.id===personId);
+  if(!person) return alert('الشخص غير موجود');
+  evalPersonName.textContent = person.name;
+  // render criteria inputs: include shared + category-specific + traits
+  criteriaInputs.innerHTML = '';
+  const relevant = criteria.filter(c => c.category==='مشتركة' || c.category===person.category || c.category==='صفات شخصية');
+  if(relevant.length===0) criteriaInputs.innerHTML = '<div class="small">لا توجد معايير — افتح "إدارة المعايير" لإضافة معايير.</div>';
+  relevant.forEach(c=>{
+    const wrap = document.createElement('div'); wrap.style.marginBottom='8px';
+    wrap.innerHTML = `<label style="font-weight:700">${c.name} <span style="font-weight:600;color:var(--muted)"> (الوزن: ${c.weight})</span></label>
+      <div style="display:flex;gap:8px"><input type="number" min="0" max="10" step="0.1" data-critid="${c.id}" class="critInput" style="width:120px"/><div class="small" style="align-self:center">${c.desc||''}</div></div>`;
+    criteriaInputs.appendChild(wrap);
+  });
+
+  // if evaluation existed load previous
+  const existing = evaluations.find(ev => ev.personId===personId);
+  if(existing){
+    Array.from(criteriaInputs.querySelectorAll('.critInput')).forEach(inp=>{
+      const cid = parseInt(inp.getAttribute('data-critid'));
+      inp.value = existing.scores && existing.scores[cid] != null ? existing.scores[cid] : '';
+    });
+  } else {
+    Array.from(criteriaInputs.querySelectorAll('.critInput')).forEach(inp=> inp.value = '');
+  }
+
+  computeEval();
+  evaluateDialog.showModal();
+}
+
+function computeEval(){
+  const inputs = Array.from(document.querySelectorAll('.critInput'));
+  let totalWeight = 0; let weightedSum = 0;
+  inputs.forEach(inp=>{
+    const cid = parseInt(inp.getAttribute('data-critid'));
+    const crit = criteria.find(c=>c.id===cid);
+    if(!crit) return;
+    const val = parseFloat(inp.value); if(isNaN(val)) return;
+    weightedSum += val * (crit.weight || 1);
+    totalWeight += (crit.weight || 1);
+  });
+  const computed = totalWeight? (weightedSum / totalWeight) : 0;
+  evalComputed.value = Number.isFinite(computed)? computed.toFixed(2) : '0.00';
+}
+
+evaluateForm.addEventListener('input', computeEval);
+
+evaluateForm.addEventListener('submit', e=>{
+  e.preventDefault();
+  const inputs = Array.from(document.querySelectorAll('.critInput'));
+  const scores = {};
+  inputs.forEach(inp=>{
+    const cid = parseInt(inp.getAttribute('data-critid')); const val = parseFloat(inp.value);
+    if(!isNaN(val)) scores[cid] = val;
+  });
+  // save evaluation
+  const idx = evaluations.findIndex(ev=>ev.personId===currentEvalPersonId);
+  const record = { personId: currentEvalPersonId, scores, computed: parseFloat(evalComputed.value) || 0, updatedAt: new Date().toISOString() };
+  if(idx>-1) evaluations[idx] = record; else evaluations.push(record);
+  // also update persons table rating
+  const pidx = persons.findIndex(p=>p.id===currentEvalPersonId);
+  if(pidx>-1){ persons[pidx].rating = record.computed; save(LS.persons, persons); }
+  save(LS.evaluations, evaluations);
+  renderPersonsTable();
+  evaluateDialog.close();
+});
+evalCancel.addEventListener('click', ()=> evaluateDialog.close());
+
+/* =========================
+   Stats rendering (Bar/Pie/Doughnut)
+   ========================= */
+function renderStats(){
+  const catFilter = statsFilter.value;
+  const counts = {};
+  (catFilter==='all'? persons: persons.filter(p=>p.category===catFilter)).forEach(p=>{
+    counts[p.category] = (counts[p.category]||0) + 1;
+  });
+  const labels = Object.keys(counts).length? Object.keys(counts) : ['لا توجد بيانات'];
+  const data = Object.values(counts).length? Object.values(counts) : [0];
+  const colors = ['#60a5fa','#06b6d4','#7c3aed','#fb7185','#f59e0b','#34d399'];
+
+  if(charts.bar) charts.bar.destroy(); if(charts.pie) charts.pie.destroy(); if(charts.dough) charts.dough.destroy();
+
+  charts.bar = new Chart(barCtx, {
+    type:'bar', data:{ labels, datasets:[{ label:'عدد الأشخاص', data, backgroundColor: colors.slice(0,labels.length), borderRadius:8 }]},
+    options:{ responsive:true, maintainAspectRatio:false, scales:{ y:{beginAtZero:true, ticks:{precision:0}} }}
+  });
+
+  charts.pie = new Chart(pieCtx, {
+    type:'pie', data:{ labels, datasets:[{ data, backgroundColor: colors.slice(0,labels.length), borderWidth:2 }]},
+    options:{ responsive:true, maintainAspectRatio:false }
+  });
+
+  charts.dough = new Chart(doughCtx, {
+    type:'doughnut', data:{ labels, datasets:[{ data, backgroundColor: colors.slice(0,labels.length), borderWidth:2 }]},
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'40%' }
+  });
+}
+refreshStats.addEventListener('click', renderStats);
+statsFilter.addEventListener('change', renderStats);
+
+/* =========================
+   Import/Export
+   ========================= */
+function previewDB(){ dbPreview.value = JSON.stringify({ categories, persons, events, exceptions, schedules, criteria, evaluations, settings }, null, 2); }
+exportBtn.addEventListener('click', ()=>{
+  const data = { categories, persons, events, exceptions, schedules, criteria, evaluations, settings };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='db_export.json'; a.click(); URL.revokeObjectURL(url);
+});
+importFile.addEventListener('change', e=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = evt=>{
+    try{
+      const parsed = JSON.parse(evt.target.result);
+      if(!parsed.categories || !parsed.persons) return alert('ملف غير صالح');
+      if(!confirm('سيتم استيراد البيانات واستبدال الحالية. متابعة؟')) return;
+      categories = parsed.categories||[]; persons = parsed.persons||[]; events = parsed.events||[]; exceptions = parsed.exceptions||[]; schedules = parsed.schedules||[]; criteria = parsed.criteria||[]; evaluations = parsed.evaluations||[]; settings = parsed.settings||settings;
+      save(LS.categories, categories); save(LS.persons, persons); save(LS.events, events); save(LS.exceptions, exceptions); save(LS.schedules, schedules); save(LS.criteria, criteria); save(LS.evaluations, evaluations); save(LS.settings, settings);
+      refreshAllSelects(); renderAll(); previewDB();
+      alert('تم استيراد البيانات');
+    } catch(err){ alert('خطأ في قراءة الملف'); }
+  };
+  reader.readAsText(file);
+});
+clearAllBtn.addEventListener('click', ()=>{
+  if(!confirm('مسح كل البيانات محليًا؟')) return;
+  categories=[]; persons=[]; events=[]; exceptions=[]; schedules=[]; criteria=[]; evaluations=[]; settings = { theme: 'theme-light', syncEnabled:false, backendUrl:'' };
+  save(LS.categories, categories); save(LS.persons, persons); save(LS.events, events); save(LS.exceptions, exceptions); save(LS.schedules, schedules); save(LS.criteria, criteria); save(LS.evaluations, evaluations); save(LS.settings, settings);
+  refreshAllSelects(); renderAll(); previewDB();
+});
+
+/* =========================
+   Theme
+   ========================= */
+function applyTheme(theme){
+  document.body.className = theme;
+  settings.theme = theme;
+  save(LS.settings, settings);
+}
+themeSelector.value = settings.theme || 'theme-light';
+applyTheme(themeSelector.value);
+themeSelector.addEventListener('change', ()=> applyTheme(themeSelector.value));
+
+/* =========================
+   Notifications & reminders with Service Worker
+   ========================= */
+let notificationPermission = Notification.permission;
+
+// Register Service Worker
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').then(registration => {
+      console.log('ServiceWorker registration successful');
+    }).catch(err => {
+      console.log('ServiceWorker registration failed: ', err);
+    });
+  });
+}
+
+async function requestNotificationPermission(){
+  if(notificationPermission === 'granted') return true;
+  try{
+    const perm = await Notification.requestPermission();
+    notificationPermission = perm;
+    return perm === 'granted';
+  } catch(e){ return false; }
+}
+
+function showNotification(title, body){
+  if(notificationPermission !== 'granted') return;
+  try{
+    if ('serviceWorker' in navigator && 'PushManager' in window) {
+      navigator.serviceWorker.ready.then(registration => {
+        registration.showNotification(title, {
+          body,
+          icon: '/icon-192x192.png',
+          vibrate: [200, 100, 200]
+        });
+      });
+    } else {
+      new Notification(title, { body, icon: '' });
+    }
+  } catch(e){ console.log('notify error', e); }
+}
+
+// Schedule notifications for all upcoming events
+function scheduleNotifications() {
+  if (!('serviceWorker' in navigator)) return;
+  
+  const now = new Date();
+  schedules.forEach(s => {
+    if (!s.reminder || s.reminder.enabled === false) return;
+    
+    const nextIso = nextOccurrence(s.datetime, s.recurrence);
+    if (!nextIso) return;
+    
+    const eventTime = new Date(nextIso);
+    const reminderTime = new Date(eventTime);
+    
+    // Calculate reminder time based on settings
+    const reminderMs = 
+      (s.reminder.days || 0) * 24 * 60 * 60 * 1000 +
+      (s.reminder.hours || 0) * 60 * 60 * 1000 +
+      (s.reminder.minutes || 0) * 60 * 1000;
+    
+    reminderTime.setTime(eventTime.getTime() - reminderMs);
+    
+    // Only schedule if in the future
+    if (reminderTime > now) {
+      const delay = reminderTime - now;
+      const personsNames = (s.personIds||[]).map(id=>{ 
+        const p = persons.find(pp=>pp.id===id); 
+        return p? p.name:'(مجهول)'; 
+      }).join(', ');
+      const eventName = (events.find(e=>e.id===s.eventId)||{}).name || '';
+      
+      setTimeout(() => {
+        showNotification('تذكير اتصال', `${s.type} لـ ${personsNames} - ${eventName} عند ${eventTime.toLocaleString()}`);
+      }, delay);
+    }
+  });
+}
+
+// Check for notifications every hour
+setInterval(scheduleNotifications, 60 * 60 * 1000);
+
+testNotify.addEventListener('click', async ()=> {
+  const ok = await requestNotificationPermission();
+  if(ok) showNotification('اختبار إشعار', 'هذا اختبار لإشعارات التطبيق.');
+  else alert('لم يتم منح الإذن للإشعارات.');
+});
+
+/* =========================
+   Backend sync functions
+   ========================= */
+function updateSyncUI() {
+  syncEnabled.checked = settings.syncEnabled || false;
+  backendUrl.value = settings.backendUrl || '';
+  reminderMinutes.value = settings.reminderMinutes || 30;
+  reminderHours.value = settings.reminderHours || 1;
+  reminderDays.value = settings.reminderDays || 0;
+}
+
+saveSyncSettings.addEventListener('click', () => {
+  settings.syncEnabled = syncEnabled.checked;
+  settings.backendUrl = backendUrl.value.trim();
+  settings.reminderMinutes = parseInt(reminderMinutes.value) || 30;
+  settings.reminderHours = parseInt(reminderHours.value) || 1;
+  settings.reminderDays = parseInt(reminderDays.value) || 0;
+  
+  save(LS.settings, settings);
+  syncStatus.textContent = 'تم حفظ الإعدادات';
+  setTimeout(() => syncStatus.textContent = '', 3000);
+});
+
+syncNow.addEventListener('click', async () => {
+  if (!settings.syncEnabled || !settings.backendUrl) {
+    syncStatus.textContent = 'يجب تفعيل المزامنة وإدخال رابط الخادم أولاً';
+    setTimeout(() => syncStatus.textContent = '', 3000);
+    return;
+  }
+  
+  try {
+    syncStatus.textContent = 'جاري المزامنة...';
+    const payload = { 
+      categories, 
+      persons, 
+      events, 
+      exceptions, 
+      schedules, 
+      criteria, 
+      evaluations 
+    };
+    
+    const response = await fetch(settings.backendUrl + '/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    
+    if (!response.ok) throw new Error('فشل في المزامنة');
+    
+    const data = await response.json();
+    if (data.success) {
+      syncStatus.textContent = 'تمت المزامنة بنجاح';
+      setTimeout(() => syncStatus.textContent = '', 3000);
+    } else {
+      throw new Error(data.message || 'فشل في المزامنة');
+    }
+  } catch (err) {
+    syncStatus.textContent = 'خطأ في المزامنة: ' + err.message;
+    setTimeout(() => syncStatus.textContent = '', 3000);
+  }
+});
+
+/* =========================
+   Render all initial
+   ========================= */
+function renderAll(){
+  refreshAllSelects();
+  renderPersonsTable(); renderCats(); renderEvents(); renderExceptions(); renderSchedules(); 
+  renderCriteriaTable(); renderStats(); previewDB();
+  updateSyncUI();
+  scheduleNotifications();
+}
+
+// Initial render
+renderAll();
+
+/* watch storage for external changes */
+window.addEventListener('storage', (e)=>{
+  if([LS.categories,LS.persons,LS.events,LS.exceptions,LS.schedules,LS.criteria,LS.evaluations].includes(e.key)){
+    categories = loadOrEmpty(LS.categories); persons = loadOrEmpty(LS.persons); events = loadOrEmpty(LS.events); 
+    exceptions = loadOrEmpty(LS.exceptions); schedules = loadOrEmpty(LS.schedules); criteria = loadOrEmpty(LS.criteria); 
+    evaluations = loadOrEmpty(LS.evaluations);
+    refreshAllSelects(); renderAll();
+  }
+});
+</script>
+</body>
+</html>
